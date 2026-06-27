@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pomodoro Timer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    transition: background-color 0.5s;
+  }
+  body.work { background: #e74c3c; }
+  body.break { background: #27ae60; }
+  body.long-break { background: #2980b9; }
+
+  .container {
+    text-align: center; color: white;
+    max-width: 400px; width: 90%;
+  }
+  h1 { font-size: 1.4rem; margin-bottom: 0.5rem; opacity: 0.9; }
+  .mode-label {
+    font-size: 1.1rem; margin-bottom: 2rem; opacity: 0.8;
+    font-weight: 500;
+  }
+  .timer-ring {
+    position: relative; width: 260px; height: 260px;
+    margin: 0 auto 2rem;
+  }
+  .timer-ring svg { transform: rotate(-90deg); }
+  .timer-ring circle {
+    fill: none; stroke-width: 6;
+  }
+  .track { stroke: rgba(255,255,255,0.2); }
+  .progress {
+    stroke: white; stroke-linecap: round;
+    transition: stroke-dashoffset 0.5s linear;
+  }
+  .time-display {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 4rem; font-weight: 200;
+    letter-spacing: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .controls { display: flex; gap: 12px; justify-content: center; margin-bottom: 2rem; }
+  .controls button {
+    border: 2px solid white; background: transparent;
+    color: white; padding: 12px 28px; border-radius: 30px;
+    font-size: 1rem; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .controls button:hover {
+    background: white; color: #333;
+  }
+
+  .sessions {
+    display: flex; gap: 10px; justify-content: center;
+    margin-bottom: 1.5rem;
+  }
+  .dot {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid white; transition: background 0.3s;
+  }
+  .dot.filled { background: white; }
+
+  .mode-buttons { display: flex; gap: 8px; justify-content: center; }
+  .mode-buttons button {
+    border: 1px solid rgba(255,255,255,0.4); background: transparent;
+    color: white; padding: 6px 14px; border-radius: 16px;
+    font-size: 0.8rem; cursor: pointer; opacity: 0.7;
+    transition: all 0.2s;
+  }
+  .mode-buttons button.active, .mode-buttons button:hover {
+    opacity: 1; border-color: white;
+  }
+</style>
+</head>
+<body class="work">
+<div class="container">
+  <h1>Pomodoro Timer</h1>
+  <div class="mode-label" id="modeLabel">集中タイム</div>
+
+  <div class="timer-ring">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="track" cx="130" cy="130" r="120"/>
+      <circle class="progress" id="progress" cx="130" cy="130" r="120"
+        stroke-dasharray="753.98" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display" id="timeDisplay">25:00</div>
+  </div>
+
+  <div class="controls">
+    <button id="startBtn" onclick="toggleTimer()">スタート</button>
+    <button onclick="resetTimer()">リセット</button>
+  </div>
+
+  <div class="sessions" id="sessions"></div>
+
+  <div class="mode-buttons">
+    <button class="active" onclick="setMode('work')">集中 25分</button>
+    <button onclick="setMode('break')">休憩 5分</button>
+    <button onclick="setMode('long-break')">長い休憩 15分</button>
+  </div>
+</div>
+
+<script>
+const CIRCUMFERENCE = 2 * Math.PI * 120;
+const DURATIONS = { work: 25 * 60, break: 5 * 60, 'long-break': 15 * 60 };
+const LABELS = { work: '集中タイム', break: '短い休憩', 'long-break': '長い休憩' };
+
+let mode = 'work';
+let totalSeconds = DURATIONS[mode];
+let remaining = totalSeconds;
+let running = false;
+let interval = null;
+let completedSessions = 0;
+
+const progress = document.getElementById('progress');
+const timeDisplay = document.getElementById('timeDisplay');
+const startBtn = document.getElementById('startBtn');
+const modeLabel = document.getElementById('modeLabel');
+const sessionsEl = document.getElementById('sessions');
+
+progress.style.strokeDasharray = CIRCUMFERENCE;
+renderDots();
+
+function updateDisplay() {
+  const m = Math.floor(remaining / 60);
+  const s = remaining % 60;
+  timeDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  const offset = CIRCUMFERENCE * (1 - remaining / totalSeconds);
+  progress.style.strokeDashoffset = offset;
+}
+
+function toggleTimer() {
+  if (running) {
+    clearInterval(interval);
+    running = false;
+    startBtn.textContent = 'スタート';
+  } else {
+    running = true;
+    startBtn.textContent = 'ストップ';
+    interval = setInterval(() => {
+      remaining--;
+      updateDisplay();
+      if (remaining <= 0) {
+        clearInterval(interval);
+        running = false;
+        startBtn.textContent = 'スタート';
+        playSound();
+        if (mode === 'work') {
+          completedSessions++;
+          renderDots();
+          setMode(completedSessions % 4 === 0 ? 'long-break' : 'break');
+        } else {
+          setMode('work');
+        }
+      }
+    }, 1000);
+  }
+}
+
+function resetTimer() {
+  clearInterval(interval);
+  running = false;
+  startBtn.textContent = 'スタート';
+  remaining = totalSeconds;
+  updateDisplay();
+}
+
+function setMode(m) {
+  clearInterval(interval);
+  running = false;
+  startBtn.textContent = 'スタート';
+  mode = m;
+  totalSeconds = DURATIONS[mode];
+  remaining = totalSeconds;
+  document.body.className = mode;
+  modeLabel.textContent = LABELS[mode];
+  document.querySelectorAll('.mode-buttons button').forEach((btn, i) => {
+    btn.classList.toggle('active', ['work','break','long-break'][i] === mode);
+  });
+  updateDisplay();
+}
+
+function renderDots() {
+  sessionsEl.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i < completedSessions % 4 || (completedSessions > 0 && completedSessions % 4 === 0 && i < 4) ? ' filled' : '');
+    if (completedSessions > 0 && completedSessions % 4 === 0) dot.className = 'dot';
+    if (i < completedSessions % 4) dot.className = 'dot filled';
+    sessionsEl.appendChild(dot);
+  }
+}
+
+function playSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  [0, 0.2, 0.4].forEach(delay => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.frequency.value = 800;
+    gain.gain.setValueAtTime(0.3, ctx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + delay + 0.15);
+    osc.start(ctx.currentTime + delay);
+    osc.stop(ctx.currentTime + delay + 0.15);
+  });
+}
+
+updateDisplay();
+</script>
+</body>
+</html>
