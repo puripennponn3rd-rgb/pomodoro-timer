@@ -131,7 +131,9 @@ renderDots();
 function updateDisplay() {
   const m = Math.floor(remaining / 60);
   const s = remaining % 60;
-  timeDisplay.textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  const timeStr = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  timeDisplay.textContent = timeStr;
+  document.title = running ? `${timeStr} - ${LABELS[mode]}` : 'Pomodoro Timer';
   const offset = CIRCUMFERENCE * (1 - remaining / totalSeconds);
   progress.style.strokeDashoffset = offset;
 }
@@ -189,11 +191,10 @@ function setMode(m) {
 
 function renderDots() {
   sessionsEl.innerHTML = '';
+  const filled = completedSessions % 4;
   for (let i = 0; i < 4; i++) {
     const dot = document.createElement('div');
-    dot.className = 'dot' + (i < completedSessions % 4 || (completedSessions > 0 && completedSessions % 4 === 0 && i < 4) ? ' filled' : '');
-    if (completedSessions > 0 && completedSessions % 4 === 0) dot.className = 'dot';
-    if (i < completedSessions % 4) dot.className = 'dot filled';
+    dot.className = i < filled ? 'dot filled' : 'dot';
     sessionsEl.appendChild(dot);
   }
 }
